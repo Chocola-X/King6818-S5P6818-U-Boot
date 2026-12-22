@@ -24,7 +24,6 @@
 #include <pwm.h>
 #endif
 #include <i2c.h>
-#include <asm/gpio.h>
 #include <asm/io.h>
 
 #include <asm/arch/nexell.h>
@@ -125,22 +124,25 @@ static void bd_wifi_power_init(void)
 	void __iomem *gpio_b = (void __iomem *)0xc001b000;
 	void __iomem *gpio_c = (void __iomem *)0xc001c000;
 	void __iomem *alive = (void __iomem *)0xc0010800;
-	u32 val;
+	u32 val, gate;
 
 	/* GPIOC27 enables U23, the VDD_5V regulator. */
+	writel(readl(gpio_c) | BIT(27), gpio_c);
 	val = readl(gpio_c + 0x24);
 	val &= ~(3U << 22);
 	val |= 1U << 22;
 	writel(val, gpio_c + 0x24);
-	writel(readl(gpio_c) | BIT(27), gpio_c);
-	writel(readl(gpio_c + 0x04) | BIT(27), gpio_c + 0x04);
 	writel(readl(gpio_c + 0x60) & ~BIT(27), gpio_c + 0x60);
+	writel(readl(gpio_c + 0x64) | BIT(27), gpio_c + 0x64);
+	writel(readl(gpio_c + 0x04) | BIT(27), gpio_c + 0x04);
 
 	/* ALIVE2 is the active-high enable for U24, the VDD_IO regulator. */
-	writel(1, alive + 0x00);
+	gate = readl(alive);
+	writel(gate | BIT(0), alive);
 	writel(BIT(2), alive + 0x80);
 	writel(BIT(2), alive + 0x90);
 	writel(BIT(2), alive + 0x78);
+	writel(gate, alive);
 	mdelay(100);
 
 	/* GPIOB24 low turns on Q44 and supplies the RTL8723BU module. */
@@ -150,94 +152,14 @@ static void bd_wifi_power_init(void)
 	val &= ~(3U << 16);
 	val |= 1U << 16;
 	writel(val, gpio_b + 0x24);
-	writel(readl(gpio_b + 0x04) | BIT(24), gpio_b + 0x04);
 	writel(readl(gpio_b + 0x60) & ~BIT(24), gpio_b + 0x60);
+	writel(readl(gpio_b + 0x64) | BIT(24), gpio_b + 0x64);
+	writel(readl(gpio_b + 0x04) | BIT(24), gpio_b + 0x04);
 
-	printf("Wi-Fi power rails enabled (VDD_5V, VDD_IO, GPIOB24)\n");
-}
-
-/* Rongpin's power-key startup policy requires a continuous press for 2s. */
-static int bd_pmic_read(u8 reg, u8 *val)
-{
-	struct udevice *pmic;
-
-	int ret = i2c_get_chip_for_busnum(3, 0x34, 1, &pmic);
-
-	if (ret)
-		return ret;
-
-	return dm_i2c_read(pmic, reg, val, 1);
-}
-
-static int bd_pmic_write(u8 reg, u8 val)
-{
-	struct udevice *pmic;
-	int ret = i2c_get_chip_for_busnum(3, 0x34, 1, &pmic);
-
-	if (ret)
-		return ret;
-
-	return dm_i2c_write(pmic, reg, &val, 1);
-}
-
-static int bd_pmic_init(void)
-{
-	int ret;
-
-	/* Match the factory AXP228 setup: DCDC3=1.0V, DCDC4=1.46V,
-	 * DCDC5=1.45V. The vendor routine returns immediately after these writes.
-	 */
-	ret = bd_pmic_write(0x23, 0x14);
-	if (ret)
-		return ret;
-	ret = bd_pmic_write(0x24, 0x2b);
-	if (ret)
-		return ret;
-
-	return bd_pmic_write(0x25, 0x09);
-}
-
-static int bd_pmic_power_off(void)
-{
-	u8 val;
-	int ret = bd_pmic_read(0x32, &val);
-
-	if (ret)
-		return ret;
-
-	val |= BIT(7); /* AXP228 OFF_CTL[7], power-off request */
-	return bd_pmic_write(0x32, val);
-}
-
-static void bd_pmic_i2c_gpio_init(void)
-{
-	void __iomem *gpio_c = (void __iomem *)0xc001c000;
-
-	/* GPIOC15/16 are the Rongpin AXP228 software-I2C SCL/SDA pins. */
-	setbits_le32(gpio_c + 0x20, 1U << 30);
-	clrbits_le32(gpio_c + 0x20, 2U << 30);
-	setbits_le32(gpio_c + 0x24, 1U);
-	clrbits_le32(gpio_c + 0x24, 2U);
-	clrbits_le32(gpio_c + 0x04, BIT(15) | BIT(16));
-	clrbits_le32(gpio_c + 0x60, BIT(15) | BIT(16));
-}
-
-static void bd_check_power_key(void)
-{
-	unsigned int i;
-
-	/* ALIVE-GPIO0 is low while the physical power key remains pressed. */
-	for (i = 0; i < 2000; i++) {
-		if (readl((void __iomem *)(0xc0010800 + 0x11c)) & BIT(0))
-			break;
-		mdelay(1);
-	}
-
-	if (i < 2000) {
-		printf("Power key released before 2s, powering off\n");
-		if (bd_pmic_power_off())
-			printf("Warning: AXP228 power-off request failed\n");
-	}
+	printf("KING6818 pins ALIVE2=%d B24=%d C27=%d\n",
+	       !!(readl(alive + 0x11c) & BIT(2)),
+	       !!(readl(gpio_b + 0x18) & BIT(24)),
+	       !!(readl(gpio_c + 0x18) & BIT(27)));
 }
 
 /* DEFAULT mmc dev for eMMC boot (dwmmc.2) */
@@ -257,7 +179,7 @@ int mmc_get_env_dev(void)
 #ifdef CONFIG_DISPLAY_BOARDINFO
 int checkboard(void)
 {
-	printf("Board: %s\n", get_board_name());
+	printf("Board: %s\n", "KING6818 SD");
 
 	return 0;
 }
@@ -439,7 +361,7 @@ static void set_ether_addr(void)
 	char ethaddr[20];
 	int ret;
 
-	ret = mac_read_from_generic_eeprom(mac);
+	ret = -1;
 	if (ret < 0) {
 		if (getenv("ethaddr"))
 			return;
@@ -682,21 +604,6 @@ static void bd_check_reset(void)
 	}
 }
 
-/* Factory Drone U-Boot enters fastboot when ALIVE-GPIO0 stays low for 3s. */
-static void bd_check_fastboot_key(void)
-{
-	unsigned int i;
-
-	for (i = 0; i < 3000; i++) {
-		if (readl((void __iomem *)(0xc0010800 + 0x11c)) & BIT(0))
-			return;
-		mdelay(1);
-	}
-
-	printf("Power key held for 3s, entering fastboot\n");
-	run_command("fastboot 0", 0);
-}
-
 /* --------------------------------------------------------------------------
  * call from u-boot
  */
@@ -708,52 +615,22 @@ int board_early_init_f(void)
 
 int board_init(void)
 {
-	bd_pmic_i2c_gpio_init();
-	bd_pmic_init();
-	bd_check_power_key();
 	bd_wifi_power_init();
-	bd_hwrev_init();
-	bd_bootdev_init();
-	bd_onewire_init();
-
-	bd_backlight_off();
-
-	bd_lcd_config_gpio();
-	bd_lcd_init();
-
-#ifdef CONFIG_SILENT_CONSOLE
-	gd->flags |= GD_FLG_SILENT;
-#endif
-
+	bd_setup_lcd_by_name("HDMI720P60");
 	return 0;
 }
 
-#ifdef CONFIG_BOARD_LATE_INIT
 int board_late_init(void)
 {
-	bd_update_env();
-
-#ifdef CONFIG_REVISION_TAG
-	set_board_rev();
-#endif
-	set_dtb_name();
+	int i;
 
 	set_ether_addr();
-
-#ifdef CONFIG_SILENT_CONSOLE
-	gd->flags &= ~GD_FLG_SILENT;
-#endif
-
-	bd_backlight_on();
-	printf("\n");
-
-	bd_check_reset();
-	bd_check_fastboot_key();
-	bd_check_recovery_key();
-
+	puts("KING6818 2G  [1/3]  U-Boot  -  SD boot  -  HDMI 720p60\n");
+	puts("KING6818 sd11: measure Wi-Fi supply now (15 seconds)\n");
+	for (i = 0; i < 15; i++)
+		mdelay(1000);
 	return 0;
 }
-#endif
 
 #ifdef CONFIG_SPLASH_SOURCE
 #include <splash.h>

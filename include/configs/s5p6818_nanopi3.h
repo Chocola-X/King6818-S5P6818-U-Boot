@@ -103,7 +103,7 @@
 #ifdef CONFIG_SYS_PROMPT
 #undef CONFIG_SYS_PROMPT
 /* Monitor Command Prompt */
-#define CONFIG_SYS_PROMPT		"nanopi3# "
+#define CONFIG_SYS_PROMPT		"king6818# "
 #endif
 /* undef to save memory */
 #define CONFIG_SYS_LONGHELP
@@ -202,10 +202,7 @@
 #define CONFIG_2NDBOOT_SIZE		(64*1024)
 #define CONFIG_FIP_OFFSET		(CONFIG_2NDBOOT_OFFSET + CONFIG_2NDBOOT_SIZE)
 #define CONFIG_FIP_SIZE			(2880*1024)
-#define CONFIG_ENV_IS_IN_MMC
-#define CONFIG_SYS_MMC_ENV_DEV		CONFIG_SYS_MMC_DEV
-#define CONFIG_ENV_OFFSET		(CONFIG_FIP_OFFSET + CONFIG_FIP_SIZE)
-#define CONFIG_ENV_SIZE			(16*1024)	/* env size */
+/* volatile environment */	/* env size */
 
 #define CONFIG_DOS_PARTITION
 #define CONFIG_CMD_FAT
@@ -277,21 +274,7 @@
 #define CONFIG_VGA_AS_SINGLE_DEVICE
 #define CONFIG_SYS_CONSOLE_IS_IN_ENV
 
-#define CONFIG_VIDEO_LOGO
-#define CONFIG_SPLASH_SCREEN
-
-#ifdef CONFIG_VIDEO_LOGO
-#define CONFIG_CMD_BMP
-#ifdef CONFIG_SPLASH_SCREEN
-#define CONFIG_SPLASH_SOURCE		1
-#define CONFIG_SPLASH_SCREEN_ALIGN	1
-#define CONFIG_SPLASH_FILE		"logo.bmp"
-#endif
-#endif
-
-/*-----------------------------------------------------------------------
- * BOOTCOMMAND
-  */
+#define CONFIG_CONSOLE_MUX
 #define CONFIG_ROOT_DEV			CONFIG_SYS_MMC_DEV
 #define CONFIG_BOOT_PART		1
 #define CONFIG_ROOT_PART		2
@@ -301,56 +284,8 @@
  */
 #define CONFIG_SYS_EXTRA_ENV_RELOC
 
-#define CONFIG_BLOADER_MMC					\
-	"ext4load mmc ${rootdev}:${bootpart} "
 
-#ifdef CONFIG_OF_BOARD_SETUP
-#define CONFIG_EXTRA_ENV_DTB_RESERVE				\
-	"dtb_reserve="						\
-	"if test -n \"$dtb_addr\"; then fdt addr $dtb_addr; fi\0"
-#else
-#define CONFIG_EXTRA_ENV_DTB_RESERVE				\
-	"dtb_reserve="						\
-	"if test -n \"$fb_addr\"; then "			\
-	  "fdt addr $dtb_addr;"					\
-	  "fdt resize;"						\
-	  "fdt mk /reserved-memory display_reserved;"		\
-	  "fdt set /reserved-memory/display_reserved reg <$fb_addr 0x800000>;"	\
-	"fi;\0"
+#define CONFIG_BOOTARGS "earlycon=s5p6818,mmio32,0xc00a1000 console=ttySAC0,115200n8 console=tty0 consoleblank=0 root=PARTUUID=68181301-02 rootfstype=ext4 rootwait ro maxcpus=1 audit_backlog_limit=512 panic=10 loglevel=7 net.ifnames=0 king.uboot=sd11"
+#define CONFIG_BOOTCOMMAND "echo KING6818 loading Linux from SD; if ext4load mmc 0:1 0x40080000 /Image; then if ext4load mmc 0:1 0x49000000 /king6818.dtb; then echo KING6818 [2/3] Starting Linux 6.18 - Debian 13; booti 0x40080000 - 0x49000000; fi; fi"
+#define CONFIG_EXTRA_ENV_SETTINGS "stdin=serial\0stdout=serial,vga\0stderr=serial,vga\0lcdtype=HDMI720P60\0fdt_high=0xffffffffffffffff\0"
 #endif
-
-#define CONFIG_EXTRA_ENV_BOOT_LOGO				\
-	"splashimage=" __stringify(CONFIG_BMP_LOAD_ADDR)"\0"	\
-	"splashfile=" CONFIG_SPLASH_FILE "\0"			\
-	"splashpos=m,m\0"					\
-	"fb_addr=\0"						\
-	CONFIG_EXTRA_ENV_DTB_RESERVE
-
-#define CONFIG_EXTRA_ENV_SETTINGS				\
-	"fdt_high=0xffffffffffffffff\0"				\
-	"initrd_high=0xffffffffffffffff\0"			\
-	"rootdev=" __stringify(CONFIG_ROOT_DEV) "\0"		\
-	"rootpart=" __stringify(CONFIG_ROOT_PART) "\0"		\
-	"bootpart=" __stringify(CONFIG_BOOT_PART) "\0"		\
-	"kernel=Image\0"					\
-	"loadaddr=0x40080000\0"					\
-	"dtb_name=s5p6818-nanopi3-rev01.dtb\0"			\
-	"dtb_addr=" __stringify(CONFIG_KERNEL_DTB_ADDR) "\0"	\
-	"initrd_name=ramdisk.img\0"				\
-	"initrd_addr=0x48000000\0"				\
-	"initrd_size=0x600000\0"				\
-	"load_dtb="						\
-		CONFIG_BLOADER_MMC "${dtb_addr} ${dtb_name}; "	\
-		"run dtb_reserve\0"				\
-	"load_kernel="						\
-		CONFIG_BLOADER_MMC "${loadaddr} ${kernel}\0"	\
-	"load_initrd="						\
-		CONFIG_BLOADER_MMC "${initrd_addr} ${initrd_name}; "	\
-		"setenv initrd_size 0x${filesize}\0"		\
-	"mmcboot="						\
-		"run load_kernel; run load_initrd; run load_dtb; "	\
-		"booti ${loadaddr} ${initrd_addr}:${initrd_size} ${dtb_addr}\0"	\
-	"bootcmd=run mmcboot\0"					\
-	CONFIG_EXTRA_ENV_BOOT_LOGO
-
-#endif /* __CONFIG_H__ */

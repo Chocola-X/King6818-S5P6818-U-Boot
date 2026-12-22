@@ -19,11 +19,10 @@
 		   "nexell,s5p6818";
 
 	aliases {
-		mmc0 = "/mmc@c0069000";
-		mmc1 = "/mmc@c0062000";
+
+		mmc0 = "/mmc@c0062000";
 		i2c0 = "/i2c@c00a4000";
 		i2c2 = "/i2c@c00a6000";
-		i2c3 = "/i2c-pmic";
 	};
 
 	mmc0:mmc@c0062000 {
@@ -43,7 +42,7 @@
 		nexell,sample_shift = <0x02>;
 		nexell,bus-width = <4>;
 		index = <2>;
-		status = "okay";
+		status = "disabled";
 	};
 
 	ehci:usbhost@c0030000 {
@@ -66,21 +65,10 @@
 		nexell,i2c-max-bus-freq = <200000>;
 	};
 
-	/* Rongpin carrier-board AXP228 software-I2C on GPIOC16/15. */
-	i2c3: i2c-pmic {
-		compatible = "i2c-gpio";
-		#address-cells = <1>;
-		#size-cells = <0>;
-		gpios = <&gpio_c 16 0>, /* SDA */
-			<&gpio_c 15 0>; /* SCL */
-		i2c-gpio,delay-us = <5>;
-		status = "okay";
-	};
-
 	dp0:dp@c0102800 {
 		status = "okay";
 		module = <0>;
-		lcd-type = "lvds";
+		lcd-type = "hdmi";
 
 		dp-device {
 			format = <0>;	/* 0:VESA, 1:JEIDA */
