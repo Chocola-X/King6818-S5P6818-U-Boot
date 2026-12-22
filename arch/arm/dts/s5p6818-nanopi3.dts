@@ -23,6 +23,7 @@
 		mmc1 = "/mmc@c0062000";
 		i2c0 = "/i2c@c00a4000";
 		i2c2 = "/i2c@c00a6000";
+		i2c3 = "/i2c-pmic";
 	};
 
 	mmc0:mmc@c0062000 {
@@ -63,6 +64,17 @@
 		status ="okay";
 		nexell,i2c-sda-delay = <100>;
 		nexell,i2c-max-bus-freq = <200000>;
+	};
+
+	/* Rongpin carrier-board AXP228 software-I2C on GPIOC16/15. */
+	i2c3: i2c-pmic {
+		compatible = "i2c-gpio";
+		#address-cells = <1>;
+		#size-cells = <0>;
+		gpios = <&gpio_c 16 0>, /* SDA */
+			<&gpio_c 15 0>; /* SCL */
+		i2c-gpio,delay-us = <5>;
+		status = "okay";
 	};
 
 	dp0:dp@c0102800 {

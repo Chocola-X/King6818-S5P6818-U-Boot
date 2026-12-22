@@ -24,6 +24,7 @@
 #include <pwm.h>
 #endif
 #include <i2c.h>
+#include <asm/gpio.h>
 #include <asm/io.h>
 
 #include <asm/arch/nexell.h>
@@ -153,6 +154,52 @@ static void bd_wifi_power_init(void)
 	writel(readl(gpio_b + 0x60) & ~BIT(24), gpio_b + 0x60);
 
 	printf("Wi-Fi power rails enabled (VDD_5V, VDD_IO, GPIOB24)\n");
+}
+
+/* Rongpin's power-key startup policy requires a continuous press for 2s. */
+static int bd_pmic_power_off(void)
+{
+	struct udevice *pmic;
+	u8 val;
+	int ret;
+
+	ret = i2c_get_chip_for_busnum(3, 0x34, 1, &pmic);
+	if (ret)
+		return ret;
+
+	ret = dm_i2c_read(pmic, 0x32, &val, 1);
+	if (ret)
+		return ret;
+
+	val |= BIT(7); /* AXP228 OFF_CTL[7], power-off request */
+	return dm_i2c_write(pmic, 0x32, &val, 1);
+}
+
+static void bd_check_power_key(void)
+{
+	void __iomem *gpio_c = (void __iomem *)0xc001c000;
+	unsigned int i;
+
+	/* GPIOC15/16 are the Rongpin AXP228 software-I2C SCL/SDA pins. */
+	setbits_le32(gpio_c + 0x20, 1U << 30);
+	clrbits_le32(gpio_c + 0x20, 2U << 30);
+	setbits_le32(gpio_c + 0x24, 1U);
+	clrbits_le32(gpio_c + 0x24, 2U);
+	clrbits_le32(gpio_c + 0x04, BIT(15) | BIT(16));
+	clrbits_le32(gpio_c + 0x60, BIT(15) | BIT(16));
+
+	/* ALIVE-GPIO0 is low while the physical power key remains pressed. */
+	for (i = 0; i < 2000; i++) {
+		if (readl((void __iomem *)(0xc0010800 + 0x11c)) & BIT(0))
+			break;
+		mdelay(1);
+	}
+
+	if (i < 2000) {
+		printf("Power key released before 2s, powering off\n");
+		if (bd_pmic_power_off())
+			printf("Warning: AXP228 power-off request failed\n");
+	}
 }
 
 /* DEFAULT mmc dev for eMMC boot (dwmmc.2) */
@@ -608,6 +655,7 @@ int board_early_init_f(void)
 
 int board_init(void)
 {
+	bd_check_power_key();
 	bd_wifi_power_init();
 	bd_hwrev_init();
 	bd_bootdev_init();
