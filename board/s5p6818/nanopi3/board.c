@@ -682,6 +682,21 @@ static void bd_check_reset(void)
 	}
 }
 
+/* Factory Drone U-Boot enters fastboot when ALIVE-GPIO0 stays low for 3s. */
+static void bd_check_fastboot_key(void)
+{
+	unsigned int i;
+
+	for (i = 0; i < 3000; i++) {
+		if (readl((void __iomem *)(0xc0010800 + 0x11c)) & BIT(0))
+			return;
+		mdelay(1);
+	}
+
+	printf("Power key held for 3s, entering fastboot\n");
+	run_command("fastboot 0", 0);
+}
+
 /* --------------------------------------------------------------------------
  * call from u-boot
  */
@@ -733,6 +748,7 @@ int board_late_init(void)
 	printf("\n");
 
 	bd_check_reset();
+	bd_check_fastboot_key();
 	bd_check_recovery_key();
 
 	return 0;
