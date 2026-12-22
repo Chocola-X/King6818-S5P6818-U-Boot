@@ -118,6 +118,43 @@ static void bd_lcd_config_gpio(void)
 	nx_gpio_set_drive_strength(gpio_a, 0, 1);
 }
 
+/* Enable the carrier-board rails used by the RTL8723BU USB module. */
+static void bd_wifi_power_init(void)
+{
+	void __iomem *gpio_b = (void __iomem *)0xc001b000;
+	void __iomem *gpio_c = (void __iomem *)0xc001c000;
+	void __iomem *alive = (void __iomem *)0xc0010800;
+	u32 val;
+
+	/* GPIOC27 enables U23, the VDD_5V regulator. */
+	val = readl(gpio_c + 0x24);
+	val &= ~(3U << 22);
+	val |= 1U << 22;
+	writel(val, gpio_c + 0x24);
+	writel(readl(gpio_c) | BIT(27), gpio_c);
+	writel(readl(gpio_c + 0x04) | BIT(27), gpio_c + 0x04);
+	writel(readl(gpio_c + 0x60) & ~BIT(27), gpio_c + 0x60);
+
+	/* ALIVE2 is the active-high enable for U24, the VDD_IO regulator. */
+	writel(1, alive + 0x00);
+	writel(BIT(2), alive + 0x80);
+	writel(BIT(2), alive + 0x90);
+	writel(BIT(2), alive + 0x78);
+	mdelay(100);
+
+	/* GPIOB24 low turns on Q44 and supplies the RTL8723BU module. */
+	val = readl(gpio_b);
+	writel(val & ~BIT(24), gpio_b);
+	val = readl(gpio_b + 0x24);
+	val &= ~(3U << 16);
+	val |= 1U << 16;
+	writel(val, gpio_b + 0x24);
+	writel(readl(gpio_b + 0x04) | BIT(24), gpio_b + 0x04);
+	writel(readl(gpio_b + 0x60) & ~BIT(24), gpio_b + 0x60);
+
+	printf("Wi-Fi power rails enabled (VDD_5V, VDD_IO, GPIOB24)\n");
+}
+
 /* DEFAULT mmc dev for eMMC boot (dwmmc.2) */
 static int mmc_boot_dev = 0;
 
@@ -571,6 +608,7 @@ int board_early_init_f(void)
 
 int board_init(void)
 {
+	bd_wifi_power_init();
 	bd_hwrev_init();
 	bd_bootdev_init();
 	bd_onewire_init();
