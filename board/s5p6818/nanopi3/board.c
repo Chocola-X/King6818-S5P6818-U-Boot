@@ -157,28 +157,61 @@ static void bd_wifi_power_init(void)
 }
 
 /* Rongpin's power-key startup policy requires a continuous press for 2s. */
-static int bd_pmic_power_off(void)
+static int bd_pmic_read(u8 reg, u8 *val)
 {
 	struct udevice *pmic;
-	u8 val;
-	int ret;
 
-	ret = i2c_get_chip_for_busnum(3, 0x34, 1, &pmic);
+	int ret = i2c_get_chip_for_busnum(3, 0x34, 1, &pmic);
+
 	if (ret)
 		return ret;
 
-	ret = dm_i2c_read(pmic, 0x32, &val, 1);
+	return dm_i2c_read(pmic, reg, val, 1);
+}
+
+static int bd_pmic_write(u8 reg, u8 val)
+{
+	struct udevice *pmic;
+	int ret = i2c_get_chip_for_busnum(3, 0x34, 1, &pmic);
+
+	if (ret)
+		return ret;
+
+	return dm_i2c_write(pmic, reg, &val, 1);
+}
+
+static int bd_pmic_init(void)
+{
+	int ret;
+
+	/* Match the factory AXP228 setup: DCDC3=1.0V, DCDC4=1.46V,
+	 * DCDC5=1.45V. The vendor routine returns immediately after these writes.
+	 */
+	ret = bd_pmic_write(0x23, 0x14);
+	if (ret)
+		return ret;
+	ret = bd_pmic_write(0x24, 0x2b);
+	if (ret)
+		return ret;
+
+	return bd_pmic_write(0x25, 0x09);
+}
+
+static int bd_pmic_power_off(void)
+{
+	u8 val;
+	int ret = bd_pmic_read(0x32, &val);
+
 	if (ret)
 		return ret;
 
 	val |= BIT(7); /* AXP228 OFF_CTL[7], power-off request */
-	return dm_i2c_write(pmic, 0x32, &val, 1);
+	return bd_pmic_write(0x32, val);
 }
 
-static void bd_check_power_key(void)
+static void bd_pmic_i2c_gpio_init(void)
 {
 	void __iomem *gpio_c = (void __iomem *)0xc001c000;
-	unsigned int i;
 
 	/* GPIOC15/16 are the Rongpin AXP228 software-I2C SCL/SDA pins. */
 	setbits_le32(gpio_c + 0x20, 1U << 30);
@@ -187,6 +220,11 @@ static void bd_check_power_key(void)
 	clrbits_le32(gpio_c + 0x24, 2U);
 	clrbits_le32(gpio_c + 0x04, BIT(15) | BIT(16));
 	clrbits_le32(gpio_c + 0x60, BIT(15) | BIT(16));
+}
+
+static void bd_check_power_key(void)
+{
+	unsigned int i;
 
 	/* ALIVE-GPIO0 is low while the physical power key remains pressed. */
 	for (i = 0; i < 2000; i++) {
@@ -655,6 +693,8 @@ int board_early_init_f(void)
 
 int board_init(void)
 {
+	bd_pmic_i2c_gpio_init();
+	bd_pmic_init();
 	bd_check_power_key();
 	bd_wifi_power_init();
 	bd_hwrev_init();
