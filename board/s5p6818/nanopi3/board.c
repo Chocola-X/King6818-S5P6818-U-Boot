@@ -19,6 +19,7 @@
 
 #include <config.h>
 #include <common.h>
+#include <king6818_art.h>
 #include <memalign.h>
 #ifdef CONFIG_PWM_NX
 #include <pwm.h>
@@ -118,6 +119,7 @@ static void bd_lcd_config_gpio(void)
 	nx_gpio_set_drive_strength(gpio_a, 0, 1);
 }
 
+#ifndef CONFIG_KING_EMMC
 /* Enable the carrier-board rails used by the RTL8723BU USB module. */
 static void bd_wifi_power_init(void)
 {
@@ -161,6 +163,7 @@ static void bd_wifi_power_init(void)
 	       !!(readl(gpio_b + 0x18) & BIT(24)),
 	       !!(readl(gpio_c + 0x18) & BIT(27)));
 }
+#endif
 
 /* DEFAULT mmc dev for eMMC boot (dwmmc.2) */
 static int mmc_boot_dev = 0;
@@ -615,20 +618,28 @@ int board_early_init_f(void)
 
 int board_init(void)
 {
+#ifndef CONFIG_KING_EMMC
 	bd_wifi_power_init();
+#endif
 	bd_setup_lcd_by_name("HDMI720P60");
 	return 0;
 }
 
 int board_late_init(void)
 {
+#ifndef CONFIG_KING_EMMC
 	int i;
+#endif
 
 	set_ether_addr();
+#ifdef CONFIG_KING_EMMC
+	puts("KING6818 2G  [1/3]  U-Boot  -  eMMC boot  -  HDMI 720p60\n");
+#else
 	puts("KING6818 2G  [1/3]  U-Boot  -  SD boot  -  HDMI 720p60\n");
 	puts("KING6818 sd11: measure Wi-Fi supply now (15 seconds)\n");
 	for (i = 0; i < 15; i++)
 		mdelay(1000);
+#endif
 	return 0;
 }
 
@@ -711,6 +722,10 @@ int ft_board_setup(void *blob, bd_t *bd)
 	int nodeoff;
 	unsigned int rootdev;
 	unsigned int fb_addr;
+
+	nodeoff = fdt_path_offset(blob, "/chosen");
+	if (nodeoff >= 0)
+		fdt_setprop_string(blob, nodeoff, "king,boot-art", king_art_status());
 
 	if (board_mmc_bootdev() > 0) {
 		rootdev = fdt_getprop_u32_default(blob, "/board", "sdidx", 2);

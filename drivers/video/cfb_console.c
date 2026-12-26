@@ -166,6 +166,9 @@
 #include <linux/types.h>
 #include <stdio_dev.h>
 #include <video_font.h>
+#ifdef CONFIG_TARGET_NANOPI3
+#include <king6818_art.h>
+#endif
 
 #if defined(CONFIG_CMD_DATE)
 #include <rtc.h>
@@ -402,6 +405,10 @@ static void video_drawchars(int xx, int yy, unsigned char *s, int count)
 {
 	u8 *cdat, *dest, *dest0;
 	int rows, offset, c;
+#ifdef CONFIG_TARGET_NANOPI3
+	if (king_art_draw(xx, yy, s, count))
+		return;
+#endif
 
 	offset = yy * VIDEO_LINE_LEN + xx * VIDEO_PIXEL_SIZE;
 	dest0 = video_fb_address + offset;
@@ -655,6 +662,11 @@ static void memcpyl(int *d, int *s, int c)
 
 static void console_clear_line(int line, int begin, int end)
 {
+#ifdef CONFIG_TARGET_NANOPI3
+	if (king_art_clear(line, begin, end))
+		return;
+#endif
+
 #ifdef VIDEO_HW_RECTFILL
 	video_hw_rectfill(VIDEO_PIXEL_SIZE,		/* bytes per pixel */
 			  VIDEO_FONT_WIDTH * begin,	/* dest pos x */
@@ -692,6 +704,12 @@ static void console_scrollup(void)
 {
 	const int rows = CONFIG_CONSOLE_SCROLL_LINES;
 	int i;
+#ifdef CONFIG_TARGET_NANOPI3
+	if (king_art_scroll(rows)) {
+		console_row -= rows;
+		return;
+	}
+#endif
 
 	/* copy up rows ignoring the first one */
 
@@ -735,6 +753,11 @@ static void console_back(void)
 
 static void console_clear(void)
 {
+#ifdef CONFIG_TARGET_NANOPI3
+	if (king_art_clear(-1, 0, 0))
+		return;
+#endif
+
 #ifdef VIDEO_HW_RECTFILL
 	video_hw_rectfill(VIDEO_PIXEL_SIZE,	/* bytes per pixel */
 			  0,			/* dest pos x */
@@ -2057,6 +2080,11 @@ defined(CONFIG_SANDBOX) || defined(CONFIG_X86)
 
 void video_clear(void)
 {
+#ifdef CONFIG_TARGET_NANOPI3
+	if (king_art_clear(-1, 0, 0))
+		return;
+#endif
+
 	if (!video_fb_address)
 		return;
 #ifdef VIDEO_HW_RECTFILL
@@ -2172,6 +2200,12 @@ static int video_init(void)
 	/* Initialize the console */
 	console_col = 0;
 	console_row = 0;
+#ifdef CONFIG_TARGET_NANOPI3
+	if (VIDEO_DATA_FORMAT == GDF_32BIT_X888RGB &&
+	    VIDEO_COLS == 1280 && VIDEO_ROWS == 720 &&
+	    VIDEO_FONT_WIDTH == 8 && VIDEO_FONT_HEIGHT == 16)
+		king_art_init(video_fb_address, video_fontdata);
+#endif
 
 	if (cfb_do_flush_cache)
 		flush_cache(VIDEO_FB_ADRS, VIDEO_SIZE);
