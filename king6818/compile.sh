@@ -16,6 +16,9 @@ if [[ $id == 68181302 ]]; then
     sed -i '1i#define CONFIG_KING_EMMC 1' include/configs/s5p6818_nanopi3.h
     sed -i "s/68181301-02/$id-02/;s/ king.uboot=sd11//;s/loading Linux from SD/loading Linux from eMMC/" include/configs/s5p6818_nanopi3.h
 fi
+(cd king6818/prebuilt && sha256sum -c SHA256SUMS)
+python3 king6818/bl1.py "$target" "$out/bl1-king6818-2g.bin"
+install -m644 king6818/prebuilt/{fip-loader.img,fip-secure.img} "$out/"
 export ARCH=arm CROSS_COMPILE=${CROSS_COMPILE:-aarch64-linux-gnu-}
 make s5p6818_nanopi3_defconfig
 make -j"${JOBS:-3}"

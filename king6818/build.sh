@@ -19,5 +19,5 @@ cd "$tmp"
 ./king6818/compile.sh "$target" "$out"
 printf '%s\n' "$rev" >"$out/uboot.commit"
 cd "$out"
-sha256sum fip-nonsecure.img boot/{background.bmp,logo.bmp,boot.ini} uboot.commit >SHA256SUMS
+sha256sum bl1-king6818-2g.bin fip-loader.img fip-secure.img fip-nonsecure.img boot/{background.bmp,logo.bmp,boot.ini} uboot.commit >SHA256SUMS
 sha256sum -c SHA256SUMS

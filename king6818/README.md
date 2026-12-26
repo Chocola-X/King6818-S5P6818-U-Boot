@@ -14,6 +14,8 @@ sudo apt-get install --no-install-recommends git build-essential gcc-aarch64-lin
 
 | 产物 | 用途 |
 | --- | --- |
+| bl1-king6818-2g.bin | 2 GiB DDR3，SD 选 SDHC0，eMMC 选 SDHC2 用户区 |
+| fip-loader.img、fip-secure.img | 已校验的引导和安全固件 |
 | fip-nonsecure.img | BL33 固件，仅是引导链的一个组件。不能作为整盘镜像写入 |
 | boot/boot.ini | HDMI 日志和图层配置 |
 | boot/background.bmp | 1280×720，24 位无压缩背景 |
@@ -21,6 +23,10 @@ sudo apt-get install --no-install-recommends git build-essential gcc-aarch64-lin
 | uboot.commit、SHA256SUMS | 源码版本及产物校验 |
 
 在输出目录执行 `sha256sum -c SHA256SUMS`。GitHub Actions 的 KING6818 U-Boot 工作流通过 workflow_dispatch 手动触发，两种介质分别上传构建产物。工作流不部署固件或发布 Release。
+
+## 引导固件来源
+
+[prebuilt](prebuilt) 中三个原始文件取自 FriendlyARM [sd-fuse_s5p6818](https://github.com/friendlyarm/sd-fuse_s5p6818/tree/832406e42e9f01bc59d555125fbeb7e866b4576f/prebuilt) 的同名目录，输入由 SHA256SUMS 锁定。bl1.py 只在输出副本修改 DDR 双 Rank 选择（0x1d60）和 eMMC 端口（0x50）。FIP loader、secure 原样使用，nonsecure 从本仓库源码编译。按 512 字节扇区计，四个文件的起始位置依次为 1、129、769、3841。预编译组件独立于 U-Boot 源码，公开分发前核对上游许可。
 
 ## 开机主题
 
