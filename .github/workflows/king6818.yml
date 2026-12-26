@@ -1,0 +1,33 @@
+name: KING6818 U-Boot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: debian:12
+    strategy:
+      matrix:
+        target: [sd, emmc]
+    steps:
+      - name: Install Debian build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates git build-essential gcc-aarch64-linux-gnu \
+            binutils-aarch64-linux-gnu device-tree-compiler bc bison flex \
+            libssl-dev pkg-config python3 imagemagick
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and check firmware and boot files
+        run: ./king6818/build.sh ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: king6818-uboot-${{ matrix.target }}
+          path: build-king6818/${{ matrix.target }}/
+          if-no-files-found: error

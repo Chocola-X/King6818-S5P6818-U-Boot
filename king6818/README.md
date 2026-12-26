@@ -1,0 +1,38 @@
+# KING6818 2 GiB · U-Boot 与开机画面
+
+在 Debian 12 x86_64 上从仓库根目录执行。使用 Debian 的 AArch64 工具链，无需 Linux 内核源码、板端凭据或其他项目。
+
+```sh
+sudo apt-get install --no-install-recommends git build-essential gcc-aarch64-linux-gnu \
+    binutils-aarch64-linux-gnu device-tree-compiler bc bison flex libssl-dev \
+    pkg-config python3 imagemagick
+./king6818/build.sh sd
+./king6818/build.sh emmc
+```
+
+脚本编译已提交的 HEAD。可用 KING_REV 指定提交，JOBS 设置并行数，CROSS_COMPILE 设置工具链前缀。可选第二个参数指定输出目录。默认输出到 `build-king6818/sd/` 和 `build-king6818/emmc/`。两者的控制器、启动分区编号及板级上电逻辑不同，不能混用。SD 保留现有 15 秒供电测试，eMMC 没有该等待。
+
+| 产物 | 用途 |
+| --- | --- |
+| fip-nonsecure.img | BL33 固件，仅是引导链的一个组件。不能作为整盘镜像写入 |
+| boot/boot.ini | HDMI 日志和图层配置 |
+| boot/background.bmp | 1280×720，24 位无压缩背景 |
+| boot/logo.bmp | 32 位 BGRA，保留原图透明边缘 |
+| uboot.commit、SHA256SUMS | 源码版本及产物校验 |
+
+在输出目录执行 `sha256sum -c SHA256SUMS`。GitHub Actions 的 KING6818 U-Boot 工作流通过 workflow_dispatch 手动触发，两种介质分别上传构建产物。工作流不部署固件或发布 Release。
+
+## 开机主题
+
+默认素材在 [art](art)，包括原始 [boot-logo.png](art/boot-logo.png)、[background.png](art/background.png) 和 [boot.ini](art/boot.ini)。可以替换 PNG 再提交构建。单独转换当前工作区的素材可执行以下命令，无需提交或编译固件。
+
+```sh
+./king6818/art.sh "$PWD/build-king6818/preview/boot"
+```
+
+U-Boot 从当前启动分区根目录读取三个文件。已安装支持启动图的版本时，只需把生成的 boot/ 目录内三个文件放进板端 /boot/king/，同步后重启。勿嵌套额外的 boot/ 目录。图片独立于 1 MiB 的固件槽位。两张图片均不可用时恢复文字控制台。Linux 接管屏幕之后的画面由系统管理。
+
+- 背景等比居中裁剪。LOGO 在超出屏幕时等比缩小，默认 512×512 居中。
+- boot.ini 采用单行 key=value，最大 1024 字节。background 和 logo 填写分区根目录文件名，留空关闭对应图层。logo_position 支持 center、top。
+- console 支持 transparent、opaque、off，串口日志不受影响。console_color 使用六位 RGB。粉蓝背景使用深紫色 49365f。
+- 板端查看 `/proc/device-tree/chosen/king,boot-art` 可核对加载结果。成功读取两层时为 background+logo。

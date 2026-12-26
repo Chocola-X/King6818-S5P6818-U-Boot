@@ -10,7 +10,7 @@ input=$(realpath -- "$2")
 tmp=$(mktemp -- "$3.XXXXXX")
 trap 'rm -- "$tmp"' EXIT
 if [[ $1 == background ]]; then
-    convert "$input[0]" -auto-orient -resize '1280x720^' -gravity center \
+    convert "${input}[0]" -auto-orient -resize '1280x720^' -gravity center \
         -extent 1280x720 -background black -alpha remove -alpha off \
         -type TrueColor -depth 8 "BMP3:$tmp"
 else
