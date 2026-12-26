@@ -61,7 +61,7 @@ int pwm_set_config(struct udevice *dev, uint channel, uint period_ns,
 int pwm_set_enable(struct udevice *dev, uint channel, bool enable);
 
 /* Legacy interface */
-#ifndef CONFIG_DM_PWM
+#if !defined(CONFIG_DM_PWM) || defined(CONFIG_PWM_NX)
 int	pwm_init		(int pwm_id, int div, int invert);
 int	pwm_config		(int pwm_id, int duty_ns, int period_ns);
 int	pwm_enable		(int pwm_id);
