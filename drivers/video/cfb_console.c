@@ -2202,9 +2202,10 @@ static int video_init(void)
 	console_row = 0;
 #ifdef CONFIG_TARGET_NANOPI3
 	if (VIDEO_DATA_FORMAT == GDF_32BIT_X888RGB &&
-	    VIDEO_COLS == 1280 && VIDEO_ROWS == 720 &&
+	    ((VIDEO_COLS == 1280 && VIDEO_ROWS == 720) ||
+	     (VIDEO_COLS == 1920 && VIDEO_ROWS == 1080)) &&
 	    VIDEO_FONT_WIDTH == 8 && VIDEO_FONT_HEIGHT == 16)
-		king_art_init(video_fb_address, video_fontdata);
+		king_art_init(video_fb_address, video_fontdata, VIDEO_COLS, VIDEO_ROWS);
 #endif
 
 	if (cfb_do_flush_cache)

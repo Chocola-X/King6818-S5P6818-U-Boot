@@ -69,3 +69,4 @@ done
 SD 与 eMMC 均从 mmc 0:1 的 ext4 根目录加载。新版布局的启动分区为 32 MiB。用 Linux 的 `make Image.gz` 生成单个 gzip 流。板级命令 `kingload` 在 0x48000000 暂存最多 16 MiB 的压缩数据，校验 gzip CRC、长度和 ARM64 标识，解压至 0x40080000（最多 32 MiB）。设备树仍加载到 0x49000000，再由 booti 启动。
 
 旧卡只有 Image 时仍可启动。存在 Image.gz 时优先使用它，解压失败会停止启动。旧版 U-Boot 无法读取仅含 Image.gz 的新卡。请先推送本仓库，再触发 Linux 的打包工作流。更新已有系统时不要仅替换同目录的 Image 而留下旧的 Image.gz。
+启动分区根目录 boot.ini 使用 resolution=1080p 或 resolution=720p，均为 60 Hz。缺省或无效时沿用 720p。固件在初始化 HDMI 前读取，向 Linux 交接对应的 simple-framebuffer 和 /chosen/king,hdmi-vic。两种模式共用 720p 背景，1080p 下自动放大背景，Logo 保持原尺寸。

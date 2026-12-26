@@ -188,9 +188,11 @@ int checkboard(void)
 }
 #endif
 
+static u32 king_vic;
+
 int nx_display_fixup_dp(struct nx_display_dev *dp)
 {
-	char *lcdtype = getenv("lcdtype");
+	char *lcdtype = king_full_hd() ? "HDMI1080P60" : "HDMI720P60";
 	struct nxp_lcd *lcd = bd_get_lcd();
 	struct nxp_lcd_timing *timing;
 	enum lcd_format fmt;
@@ -201,7 +203,7 @@ int nx_display_fixup_dp(struct nx_display_dev *dp)
 	u32 div;
 
 	if (lcdtype) {
-		/* Setup again as user specified LCD in env */
+		/* MMC is ready here, unlike in board_init(). */
 		bd_setup_lcd_by_name(lcdtype);
 
 		lcd = bd_get_lcd();
@@ -253,6 +255,8 @@ int nx_display_fixup_dp(struct nx_display_dev *dp)
 		struct dp_hdmi_dev *dev = (struct dp_hdmi_dev *) dp->device;
 
 		dp->dev_type = DP_DEVICE_HDMI;
+		king_vic = lcd->width == 1920 ? 16 : 4;
+		printf("KING6818 HDMI: %s\n", lcdtype);
 		if (lcd->width == 1920 && lcd->height == 1080)
 			dev->preset = 1;
 		else
@@ -719,6 +723,22 @@ int ft_board_setup(void *blob, bd_t *bd)
 	nodeoff = fdt_path_offset(blob, "/chosen");
 	if (nodeoff >= 0)
 		fdt_setprop_string(blob, nodeoff, "king,boot-art", king_art_status());
+
+	if (king_vic && nodeoff >= 0) {
+		u32 w = king_vic == 16 ? 1920 : 1280;
+		u32 h = king_vic == 16 ? 1080 : 720;
+		fdt32_t reg[] = { cpu_to_fdt32(CONFIG_FB_ADDR), cpu_to_fdt32(w * h * 4) };
+
+		if (fdt_setprop_u32(blob, nodeoff, "king,hdmi-vic", king_vic))
+			return -FDT_ERR_NOSPACE;
+		nodeoff = fdt_path_offset(blob, "/chosen/framebuffer@46000000");
+		if (nodeoff >= 0 &&
+		    (fdt_setprop(blob, nodeoff, "reg", reg, sizeof(reg)) ||
+		     fdt_setprop_u32(blob, nodeoff, "width", w) ||
+		     fdt_setprop_u32(blob, nodeoff, "height", h) ||
+		     fdt_setprop_u32(blob, nodeoff, "stride", w * 4)))
+			return -FDT_ERR_NOSPACE;
+	}
 
 	if (board_mmc_bootdev() > 0) {
 		rootdev = fdt_getprop_u32_default(blob, "/board", "sdidx", 2);

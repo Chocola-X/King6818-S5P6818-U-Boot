@@ -1,20 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0+
-/* Fixed HDMI720P60 XRGB console. Keep the bitmap separate from the text. */
+/* HDMI 720p/1080p XRGB console. Keep the bitmap separate from the text. */
 #include <common.h>
 #include <fs.h>
 #include <malloc.h>
 #include <linux/unaligned/le_byteshift.h>
 #include <king6818_art.h>
 
-#define WIDTH 1280
-#define HEIGHT 720
+static int width_px, height_px;
+#define WIDTH width_px
+#define HEIGHT height_px
 #define COLS (WIDTH / 8)
 #define ROWS (HEIGHT / 16)
-#define MAX_BITMAP (WIDTH * HEIGHT * 4 + 4096)
+#define MAX_BITMAP (1920 * 1080 * 4 + 4096)
 
 static u32 *background, *screen;
 static const u8 *glyphs;
-static u8 cells[ROWS][COLS];
+static u8 cells[1080 / 16][1920 / 8];
 static u32 foreground = 0xffffff;
 static bool opaque, hidden;
 static const char *status = "disabled";
@@ -38,6 +39,17 @@ static int read_file(const char *path, void *buf, unsigned int limit)
 	    fs_read(path, (ulong)buf, 0, size, &got) || got != size)
 		return 0;
 	return size;
+}
+
+bool king_full_hd(void)
+{
+	char config[1025], *cursor = config, *line;
+
+	config[read_file("/boot.ini", config, 1024)] = 0;
+	while ((line = strsep(&cursor, "\r\n")))
+		if (!strncmp(line, "resolution=", 11))
+			return !strcmp(line + 11, "1080p");
+	return false;
 }
 
 static u32 blend(u32 base, const u8 *pixel)
@@ -73,7 +85,7 @@ static bool bitmap(const u8 *buf, unsigned int size, bool logo, bool top)
 		h = 0U - h;
 	if (!w || w > WIDTH || !h || h > HEIGHT)
 		return false;
-	if (!logo && (w != WIDTH || h != HEIGHT))
+	if (!logo && (w != 1280 || h != 720))
 		return false;
 	step = get_unaligned_le16(buf + 28);
 	if (step != 24 && step != 32)
@@ -82,6 +94,21 @@ static bool bitmap(const u8 *buf, unsigned int size, bool logo, bool top)
 	pitch = ALIGN(w * step, 4);
 	if (pitch * h > size - off)
 		return false;
+
+	/* Scale the common 720p wallpaper without another boot asset. */
+	if (!logo && WIDTH == 1920) {
+		for (y = 0; y < HEIGHT; y++) {
+			u32 sy = y * 2 / 3;
+			const u8 *row = buf + off + (inverted ? h - 1 - sy : sy) * pitch;
+
+			for (x = 0; x < WIDTH; x++) {
+				const u8 *s = row + (x * 2 / 3) * step;
+
+				background[y * WIDTH + x] = s[0] | s[1] << 8 | s[2] << 16;
+			}
+		}
+		return true;
+	}
 
 	left = (WIDTH - w) / 2;
 	first = top ? 0 : (HEIGHT - h) / 2;
@@ -99,7 +126,7 @@ static bool bitmap(const u8 *buf, unsigned int size, bool logo, bool top)
 	return true;
 }
 
-void king_art_init(void *fb, const u8 *font)
+void king_art_init(void *fb, const u8 *font, int width, int height)
 {
 	const char *wall = "/background.bmp", *logo = "/logo.bmp";
 	char *line, *value, *cursor;
@@ -111,6 +138,8 @@ void king_art_init(void *fb, const u8 *font)
 
 	if (screen)
 		return;
+	width_px = width;
+	height_px = height;
 	config[read_file("/boot.ini", config, 1024)] = 0;
 	cursor = config;
 	while ((line = strsep(&cursor, "\r\n"))) {
@@ -182,7 +211,7 @@ bool king_art_draw(int x, int y, const u8 *s, int count)
 {
 	if (!screen)
 		return false;
-	if (!hidden && x >= 0 && y >= 0 && y < HEIGHT)
+	if (!hidden && x >= 0 && y >= 0 && y / 16 < ROWS)
 		while (count-- > 0 && x <= WIDTH - 8) {
 			cell(x / 8, y / 16, *s++);
 			x += 8;
