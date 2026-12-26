@@ -14,7 +14,7 @@ if [[ $id == 68181302 ]]; then
     # The original NanoPi3 DTS maps the SDHC2 eMMC to mmc 0.
     sed -i 's|mmc0 = "/mmc@c0062000"|mmc0 = "/mmc@c0069000"|; /mmc0:mmc@c0062000 {/,/};/s/status = "okay"/status = "disabled"/; /mmc2:mmc@c0069000 {/,/};/s/status = "disabled"/status = "okay"/;s/50000000/25000000/g' arch/arm/dts/s5p6818-nanopi3.dts
     sed -i '1i#define CONFIG_KING_EMMC 1' include/configs/s5p6818_nanopi3.h
-    sed -i "s/68181301-02/$id-02/;s/ king.uboot=sd11//;s/loading Linux from SD/loading Linux from eMMC/" include/configs/s5p6818_nanopi3.h
+    sed -i "s/68181301-02/$id-02/" include/configs/s5p6818_nanopi3.h
 fi
 (cd king6818/prebuilt && sha256sum -c SHA256SUMS)
 python3 king6818/bl1.py "$target" "$out/bl1-king6818-2g.bin"
@@ -29,15 +29,17 @@ grep -Fq "if kingload; then" uboot.strings
 grep -Fq "/Image.gz" uboot.strings
 grep -q "root=PARTUUID=$id-02 rootfstype=ext4 rootwait ro maxcpus=1" uboot.strings
 grep -q 'king,boot-art' uboot.strings
+grep -Fxq 'Starting Linux' uboot.strings
+grep -Fxq 'stdout=serial' uboot.strings
+grep -Fxq 'stderr=serial,vga' uboot.strings
+if grep -Eq 'measure Wi-Fi supply|king.uboot=sd11|Starting Linux 6' uboot.strings; then exit 1; fi
 if [[ $id == 68181301 ]]; then
-    grep -q 'king.uboot=sd11' uboot.strings
+    grep -Fxq 'KING6818 - SD boot' uboot.strings
     grep -q 'KING6818 pins ALIVE2=' uboot.strings
-    grep -q 'measure Wi-Fi supply' uboot.strings
     test "$(fdtget dts/dt.dtb /aliases mmc0)" = /mmc@c0062000
     test "$(fdtget dts/dt.dtb /mmc@c0069000 status)" = disabled
 else
     grep -q 'eMMC boot' uboot.strings
-    ! grep -q 'measure Wi-Fi supply' uboot.strings || exit 1
     test "$(fdtget dts/dt.dtb /aliases mmc0)" = /mmc@c0069000
     test "$(fdtget dts/dt.dtb /mmc@c0062000 status)" = disabled
 fi

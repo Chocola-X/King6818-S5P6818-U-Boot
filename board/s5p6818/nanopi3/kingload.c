@@ -39,31 +39,43 @@ static int do_kingload(cmd_tbl_t *cmdtp, int flag, int argc, char *const argv[])
 	int len;
 
 	if (fs_set_blk_dev("mmc", "0:1", FS_TYPE_EXT))
-		return CMD_RET_FAILURE;
+		goto fail;
 	if (fs_size(path, &size)) {
 		/* Existing cards store a plain arm64 Image. */
 		path = "/Image";
 		addr = IMAGE_ADDR;
 		if (fs_set_blk_dev("mmc", "0:1", FS_TYPE_EXT) ||
 		    fs_size(path, &size))
-			return CMD_RET_FAILURE;
+			goto fail;
 	}
 	if (size < 1 || size > (addr == IMAGE_ADDR ? IMAGE_LIMIT : GZIP_LIMIT) ||
 	    fs_set_blk_dev("mmc", "0:1", FS_TYPE_EXT) ||
 	    fs_read(path, addr, 0, size, &got) || got != size) {
 		printf("KING6818: invalid size or read error on %s\n", path);
-		return CMD_RET_FAILURE;
+		goto fail;
 	}
 	len = size;
 	if (addr != IMAGE_ADDR)
 		len = inflate_image((void *)addr, size, (void *)IMAGE_ADDR);
 	if (len < 64 || memcmp((void *)(IMAGE_ADDR + 56), "ARM\x64", 4)) {
 		printf("KING6818: invalid arm64 kernel %s\n", path);
-		return CMD_RET_FAILURE;
+		goto fail;
 	}
 	printf("KING6818: %s loaded, %d bytes unpacked\n", path, len);
+	path = "/king6818.dtb";
+	if (fs_set_blk_dev("mmc", "0:1", FS_TYPE_EXT) ||
+	    fs_size(path, &size) || size <= 0 || size > (1 << 20) ||
+	    fs_set_blk_dev("mmc", "0:1", FS_TYPE_EXT) ||
+	    fs_read(path, CONFIG_KERNEL_DTB_ADDR, 0, size, &got) || got != size)
+		goto fail;
+	printf("KING6818: %s loaded, %lu bytes\n", path, (ulong)size);
+	eputs("Starting Linux\n");
 	return CMD_RET_SUCCESS;
+
+fail:
+	eprintf("Failed to load %s\n", path);
+	return CMD_RET_FAILURE;
 }
 
 U_BOOT_CMD(kingload, 1, 0, do_kingload,
-	   "load KING6818 Image.gz or legacy Image from mmc 0:1", "");
+	   "load KING6818 kernel and DTB from mmc 0:1", "");

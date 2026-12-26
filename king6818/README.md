@@ -10,7 +10,7 @@ sudo apt-get install --no-install-recommends git build-essential gcc-aarch64-lin
 ./king6818/build.sh emmc
 ```
 
-脚本编译已提交的 HEAD。可用 KING_REV 指定提交，JOBS 设置并行数，CROSS_COMPILE 设置工具链前缀。可选第二个参数指定输出目录。默认输出到 `build-king6818/sd/` 和 `build-king6818/emmc/`。两者的控制器、启动分区编号及板级上电逻辑不同，不能混用。SD 保留现有 15 秒供电测试，eMMC 没有该等待。
+脚本编译已提交的 HEAD。可用 KING_REV 指定提交，JOBS 设置并行数，CROSS_COMPILE 设置工具链前缀。可选第二个参数指定输出目录。默认输出到 `build-king6818/sd/` 和 `build-king6818/emmc/`。两者的控制器、启动分区编号及板级上电逻辑不同，不能混用。两者均保留 1 秒串口启动倒计时。HDMI 显示启动介质和 Starting Linux，详细日志输出到串口。
 
 | 产物 | 用途 |
 | --- | --- |

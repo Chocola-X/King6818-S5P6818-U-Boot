@@ -285,7 +285,7 @@
 #define CONFIG_SYS_EXTRA_ENV_RELOC
 
 
-#define CONFIG_BOOTARGS "earlycon=s5p6818,mmio32,0xc00a1000 console=ttySAC0,115200n8 console=tty0 consoleblank=0 root=PARTUUID=68181301-02 rootfstype=ext4 rootwait ro maxcpus=1 audit_backlog_limit=512 panic=10 loglevel=7 net.ifnames=0 king.uboot=sd11"
-#define CONFIG_BOOTCOMMAND "echo KING6818 loading Linux from SD; if kingload; then if ext4load mmc 0:1 0x49000000 /king6818.dtb; then echo KING6818 [2/3] Starting Linux 6.18 - Debian 13; booti 0x40080000 - 0x49000000; fi; fi"
-#define CONFIG_EXTRA_ENV_SETTINGS "stdin=serial\0stdout=serial,vga\0stderr=serial,vga\0lcdtype=HDMI720P60\0fdt_high=0xffffffffffffffff\0"
+#define CONFIG_BOOTARGS "earlycon=s5p6818,mmio32,0xc00a1000 console=ttySAC0,115200n8 console=tty0 consoleblank=0 root=PARTUUID=68181301-02 rootfstype=ext4 rootwait ro maxcpus=1 audit_backlog_limit=512 panic=10 loglevel=7 net.ifnames=0"
+#define CONFIG_BOOTCOMMAND "if kingload; then booti 0x40080000 - 0x49000000; fi"
+#define CONFIG_EXTRA_ENV_SETTINGS "stdin=serial\0stdout=serial\0stderr=serial,vga\0lcdtype=HDMI720P60\0fdt_high=0xffffffffffffffff\0"
 #endif

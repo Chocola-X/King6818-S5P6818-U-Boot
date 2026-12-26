@@ -182,7 +182,7 @@ int mmc_get_env_dev(void)
 #ifdef CONFIG_DISPLAY_BOARDINFO
 int checkboard(void)
 {
-	printf("Board: %s\n", "KING6818 SD");
+	puts("Board: KING6818\n");
 
 	return 0;
 }
@@ -627,18 +627,11 @@ int board_init(void)
 
 int board_late_init(void)
 {
-#ifndef CONFIG_KING_EMMC
-	int i;
-#endif
-
 	set_ether_addr();
 #ifdef CONFIG_KING_EMMC
-	puts("KING6818 2G  [1/3]  U-Boot  -  eMMC boot  -  HDMI 720p60\n");
+	eputs("KING6818 - eMMC boot\n");
 #else
-	puts("KING6818 2G  [1/3]  U-Boot  -  SD boot  -  HDMI 720p60\n");
-	puts("KING6818 sd11: measure Wi-Fi supply now (15 seconds)\n");
-	for (i = 0; i < 15; i++)
-		mdelay(1000);
+	eputs("KING6818 - SD boot\n");
 #endif
 	return 0;
 }
