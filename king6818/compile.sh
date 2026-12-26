@@ -25,6 +25,8 @@ make -j"${JOBS:-3}"
 test -s fip-nonsecure.img
 test "$(stat -c%s fip-nonsecure.img)" -le 1048576
 strings u-boot >uboot.strings
+grep -Fq "if kingload; then" uboot.strings
+grep -Fq "/Image.gz" uboot.strings
 grep -q "root=PARTUUID=$id-02 rootfstype=ext4 rootwait ro maxcpus=1" uboot.strings
 grep -q 'king,boot-art' uboot.strings
 if [[ $id == 68181301 ]]; then

@@ -7,3 +7,4 @@
 
 obj-y	:= board.o hwrev.o onewire.o lcds.o
 obj-y += bootart.o
+obj-y += kingload.o
