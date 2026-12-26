@@ -36,3 +36,24 @@ U-Boot 从当前启动分区根目录读取三个文件。已安装支持启动�
 - boot.ini 采用单行 key=value，最大 1024 字节。background 和 logo 填写分区根目录文件名，留空关闭对应图层。logo_position 支持 center、top。
 - console 支持 transparent、opaque、off，串口日志不受影响。console_color 使用六位 RGB。粉蓝背景使用深紫色 49365f。
 - 板端查看 `/proc/device-tree/chosen/king,boot-art` 可核对加载结果。成功读取两层时为 background+logo。
+
+## 从内核或其他仓库调用
+
+由调用方保存 U-Boot 仓库地址和版本。将完整提交号放入调用方根目录的 `uboot.commit`，并设置 `UBOOT_URL`。在已安装上述依赖的干净工作区运行以下 Bash 命令。无需触发本仓库的 Actions，内核和 U-Boot 可以分别构建。
+
+```bash
+set -eu
+rev=$(cat uboot.commit)
+git clone --no-checkout "$UBOOT_URL" u-boot
+git -C u-boot checkout --detach "$rev"
+for target in sd emmc; do
+    out="$PWD/artifacts/uboot/$target"
+    env -u KBUILD_OUTPUT -u KBUILD_SRC -u KCONFIG_CONFIG -u O \
+        KING_REV="$rev" CROSS_COMPILE=aarch64-linux-gnu- \
+        ./u-boot/king6818/build.sh "$target" "$out"
+    cmp uboot.commit "$out/uboot.commit"
+    (cd "$out" && sha256sum -c SHA256SUMS)
+done
+```
+
+每种介质只打包对应目录的固件和启动文件。将 `boot/` 里的三个文件与 Image、设备树放在同一启动分区根目录。保留校验清单和提交号用于追踪版本。若只制作一种介质，可只运行该目标。
