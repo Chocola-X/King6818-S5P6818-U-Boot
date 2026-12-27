@@ -3,6 +3,7 @@
 #include <common.h>
 #include <command.h>
 #include <fs.h>
+#include <king6818_art.h>
 #include <u-boot/zlib.h>
 
 #define IMAGE_ADDR 0x40080000UL
@@ -69,6 +70,13 @@ static int do_kingload(cmd_tbl_t *cmdtp, int flag, int argc, char *const argv[])
 	    fs_read(path, CONFIG_KERNEL_DTB_ADDR, 0, size, &got) || got != size)
 		goto fail;
 	printf("KING6818: %s loaded, %lu bytes\n", path, (ulong)size);
+	/* Start from the medium-specific command line on every boot attempt. */
+	if (setenv("bootargs", king_overclock() ?
+		   CONFIG_BOOTARGS " king6818_cpufreq.overclock=1" :
+		   CONFIG_BOOTARGS " king6818_cpufreq.overclock=0")) {
+		eputs("Cannot configure kernel command line\n");
+		return CMD_RET_FAILURE;
+	}
 	eputs("Starting Linux\n");
 	return CMD_RET_SUCCESS;
 

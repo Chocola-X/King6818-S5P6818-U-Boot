@@ -52,6 +52,23 @@ bool king_full_hd(void)
 	return false;
 }
 
+/* Only a single explicit opt-in is valid. Never pass raw boot.ini text. */
+bool king_overclock(void)
+{
+	char config[1025], *cursor = config, *line;
+	bool enabled = false;
+
+	config[read_file("/boot.ini", config, 1024)] = 0;
+	while ((line = strsep(&cursor, "\r\n"))) {
+		if (strncmp(line, "overclock=", 10))
+			continue;
+		if (enabled || strcmp(line + 10, "1"))
+			return false;
+		enabled = true;
+	}
+	return enabled;
+}
+
 static u32 blend(u32 base, const u8 *pixel)
 {
 	unsigned int a = pixel[3], c, i;

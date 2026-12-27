@@ -29,6 +29,9 @@ grep -Fq "if kingload; then" uboot.strings
 grep -Fq "/Image.gz" uboot.strings
 grep -q "root=PARTUUID=$id-02 rootfstype=ext4 rootwait ro maxcpus=1" uboot.strings
 grep -q 'king,boot-art' uboot.strings
+for oc in 0 1; do
+    grep -F "root=PARTUUID=$id-02 " uboot.strings | grep -F "king6818_cpufreq.overclock=$oc" >/dev/null
+done
 grep -Fxq 'Starting Linux' uboot.strings
 grep -Fxq 'stdout=serial' uboot.strings
 grep -Fxq 'stderr=serial,vga' uboot.strings

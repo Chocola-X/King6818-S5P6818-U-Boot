@@ -70,3 +70,5 @@ SD 与 eMMC 均从 mmc 0:1 的 ext4 根目录加载。新版布局的启动分�
 
 旧卡只有 Image 时仍可启动。存在 Image.gz 时优先使用它，解压失败会停止启动。旧版 U-Boot 无法读取仅含 Image.gz 的新卡。请先推送本仓库，再触发 Linux 的打包工作流。更新已有系统时不要仅替换同目录的 Image 而留下旧的 Image.gz。
 启动分区根目录 boot.ini 使用 resolution=1080p 或 resolution=720p，均为 60 Hz。缺省或无效时沿用 720p。固件在初始化 HDMI 前读取，向 Linux 交接对应的 simple-framebuffer 和 /chosen/king,hdmi-vic。两种模式共用 720p 背景，1080p 下自动放大背景，Logo 保持原尺寸。
+
+CPU 超频由启动分区 boot.ini 的 `overclock=0` 或 `overclock=1` 选择。kingload 将选择转换为 `king6818_cpufreq.overclock` 内核参数。缺失、重复或无效的设置默认关闭。需配合支持此参数的 KING6818 调频模块。
